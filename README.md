@@ -38,6 +38,8 @@ Private events are copied with the title "Busy". If any fetch fails, the run mak
 
 Show Copies… is the app's `ours`, with a Remove All button for `ours --delete`.
 
+The app can run on more than one computer at once. Only one syncs at a time, using a hidden "calsync lock" event on 1 January 2000 on your Google calendar; the others show who is syncing and take over when that computer sleeps. Don't delete that event (if you do, it's recreated). The Python script doesn't take part in this, so stop it before running the app on a second computer.
+
 ### Tests
 
 `cd Packages/CalsyncCore && swift test` runs the sync logic tests, including a port of `tests/test_plan.py`. CI runs them and builds the app on every pull request.

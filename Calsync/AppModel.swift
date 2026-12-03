@@ -21,6 +21,8 @@ final class AppModel {
     private(set) var lastSuccess: Date?
     /// The last non-transient error, cleared by the next successful pass.
     private(set) var lastError: String?
+    /// Set when another computer held the lease on the last pass.
+    private(set) var otherSyncer: String?
     private(set) var accounts: [Account: String] = [:]   // account -> email
     private(set) var launchAtLoginStatus: SMAppService.Status = SMAppService.mainApp.status
 
@@ -29,6 +31,18 @@ final class AppModel {
     @ObservationIgnored private let webAuth = WebAuth()
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var sleepObserver: NSObjectProtocol?
+
+    /// Identifies this computer in the shared lease.
+    @ObservationIgnored private lazy var leaseOwner: LeaseOwner = {
+        let d = UserDefaults.standard
+        let id = d.string(forKey: "machineID") ?? {
+            let new = UUID().uuidString
+            d.set(new, forKey: "machineID")
+            return new
+        }()
+        return LeaseOwner(id: id, name: Host.current().localizedName ?? "another Mac")
+    }()
 
     static let interval: Duration = .seconds(90)
 
@@ -45,6 +59,7 @@ final class AppModel {
     var statusLine: String {
         if isSyncing { return "Syncing…" }
         if let lastError { return lastError }
+        if let otherSyncer { return "\(otherSyncer) is syncing" }
         if !isSignedIn { return "Sign in to both accounts in Settings" }
         if let lastSuccess {
             return "Synced at \(lastSuccess.formatted(date: .omitted, time: .shortened))"
@@ -72,6 +87,15 @@ final class AppModel {
                 await self?.runScheduledPass()
             }
         }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Hand the lease to another computer instead of making it wait.
+            Task { @MainActor in
+                guard let engine = try? self?.makeEngine() else { return }
+                await engine.releaseLease()
+            }
+        }
     }
 
     private func runScheduledPass() async {
@@ -92,8 +116,10 @@ final class AppModel {
         let sync = settings.syncSettings
         let google = GoogleCalendar(auth: try auth(.google), transport: transport, calendarID: sync.googleCalendarID)
         let outlook = GraphCalendar(auth: try auth(.microsoft), transport: transport)
+        let lease = GoogleCalendarLease(auth: try auth(.google), transport: transport,
+                                        calendarID: sync.googleCalendarID, owner: leaseOwner)
         let log = self.log
-        return SyncEngine(google: google, outlook: outlook, settings: sync,
+        return SyncEngine(google: google, outlook: outlook, lease: lease, settings: sync,
                           verbose: settings.logNetworkFailures, log: { log.write($0) })
     }
 
@@ -114,6 +140,10 @@ final class AppModel {
         switch result.outcome {
         case .success:
             lastSuccess = Date()
+            lastError = nil
+            otherSyncer = nil
+        case .skipped(let holder):
+            otherSyncer = holder
             lastError = nil
         case .transientFailure:
             break  // Quiet; the next pass catches up.

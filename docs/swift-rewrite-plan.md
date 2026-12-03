@@ -189,6 +189,14 @@ Menu bar extra (SF Symbol `arrow.triangle.2.circlepath`, with a warning variant 
 
 Settings window: account section (sign in / sign out / signed-in email for each account, client and tenant IDs), sync section (calendar ID, window, settle time, min prefix, private title, verbose logging), a "Sync automatically" toggle (off on first launch, so the app doesn't race the launchd job before switchover), and a "Launch at login" toggle.
 
+## Running on more than one computer
+
+The script assumed one machine. The app can run on several (a desk Mac and a laptop, or later an iPhone) without them fighting:
+
+- **All-day dates come from the mailbox's time zone**, not the computer's. Graph's `mailboxSettings/timeZone` is usually a Windows name ("Central Standard Time"), mapped to IANA with CLDR's table. Without this, a laptop in another zone would read all-day copies as being on a different date and keep "fixing" them.
+- **A lease.** A hidden event on the Google calendar, on 1 January 2000 (far outside any sync window), records which computer is syncing and until when. Before a pass that writes, the app reads it: if another computer's lease is still valid, the pass is skipped and the menu says who is syncing. Taking or renewing the lease is a `PUT` with `If-Match` on the event's ETag, so two computers can't both win. Leases last 10 minutes and are renewed once half is used, so the event is written every 5 minutes or so, not every pass. The app releases the lease before the Mac sleeps, so another computer takes over at its next pass. Previews don't need the lease.
+- **Repeatable creates.** Each copy is created with a token derived from its source key and the current 10-minute window: as the event ID on Google (which rejects a second insert with 409) and as `transactionId` on Graph (which exists to stop duplicate creates). A 409 counts as success. Because the token changes every 10 minutes, a copy that was deleted can still be created again later.
+
 ## Testing approach
 
 - **Planner and matching:** port every case in `tests/test_plan.py` one-for-one to Swift Testing, plus cases for case folding (`ß`), Unicode whitespace, `[copy]` prefixes, all-day vs timed slots that share dates, and `(no title)`.
