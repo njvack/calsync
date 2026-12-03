@@ -167,7 +167,7 @@ final class AppModel {
             let engine = try makeEngine()
             let result = await engine.runPass(dryRun: true)
             switch result.outcome {
-            case .success: return .success(result)
+            case .success, .skipped: return .success(result)
             case .transientFailure(let m), .failure(let m): return .failure(SyncError.badResponse(m))
             case .signInRequired(let a): return .failure(SyncError.signInRequired(account: a))
             }
