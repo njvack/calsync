@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// One calendar the engine can read and write.
@@ -118,9 +119,14 @@ public struct GoogleCalendar: CalendarProvider {
         return b
     }
 
+    /// The copy gets an ID derived from its source, so if another computer
+    /// creates the same copy at the same time, the second insert fails with
+    /// 409 instead of making a duplicate.
     public func create(from source: Event, settings: SyncSettings) async throws {
-        _ = try await request("POST", makeURL(base, query: [("sendUpdates", "none")]),
-                              body: Self.body(for: source, settings: settings))
+        var b = Self.body(for: source, settings: settings)
+        b["id"] = idempotencyToken(for: source.key, at: Date())
+        _ = try await request("POST", makeURL(base, query: [("sendUpdates", "none")]), body: b,
+                              allowedErrors: [409])
     }
 
     public func update(_ copy: Event, from source: Event, settings: SyncSettings) async throws {
@@ -132,6 +138,16 @@ public struct GoogleCalendar: CalendarProvider {
         _ = try await request("DELETE", makeURL("\(base)/\(pathEscape(copy.id))", query: [("sendUpdates", "none")]),
                               allowedErrors: [404, 410])
     }
+}
+
+/// A token that's the same for the same source within a 10-minute window,
+/// so two computers creating the same copy at once collide, but a copy that
+/// was deleted can be created again later. Lowercase hex is valid as a Google
+/// event ID (which allows 0-9 and a-v).
+public func idempotencyToken(for sourceKey: String, at date: Date) -> String {
+    let bucket = Int(date.timeIntervalSince1970 / 600)
+    let digest = SHA256.hash(data: Data("calsync|\(sourceKey)|\(bucket)".utf8))
+    return "cs" + digest.prefix(16).map { String(format: "%02x", $0) }.joined()
 }
 
 func pathEscape(_ s: String) -> String {

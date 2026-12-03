@@ -139,7 +139,7 @@ private func oEvent(_ extra: String) -> [String: Any] {
     let chicago = TimeZone(identifier: "America/Chicago")!
 
     @Test func timed() throws {
-        let e = try GraphCalendar.parse(oEvent(""), localTimeZone: chicago)
+        let e = try GraphCalendar.parse(oEvent(""), allDayTimeZone: chicago)
         #expect(e.time == .timed(start: utcDate(2026, 11, 10, 15), end: utcDate(2026, 11, 10, 16)))
         #expect(e.side == .outlook && e.copyable && e.mark == nil)
     }
@@ -151,30 +151,30 @@ private func oEvent(_ extra: String) -> [String: Any] {
         raw["subject"] = "Holiday"
         raw["start"] = ["dateTime": "2026-11-26T06:00:00.0000000"]
         raw["end"] = ["dateTime": "2026-11-27T06:00:00.0000000"]
-        let e = try GraphCalendar.parse(raw, localTimeZone: chicago)
+        let e = try GraphCalendar.parse(raw, allDayTimeZone: chicago)
         #expect(e.time == .allDay(start: LocalDate(year: 2026, month: 11, day: 26),
                                   end: LocalDate(year: 2026, month: 11, day: 27)))
     }
 
     @Test func notCopyable() throws {
-        #expect(try !GraphCalendar.parse(oEvent(#""isCancelled": true"#), localTimeZone: chicago).copyable)
-        #expect(try !GraphCalendar.parse(oEvent(#""responseStatus": {"response": "declined"}"#), localTimeZone: chicago).copyable)
+        #expect(try !GraphCalendar.parse(oEvent(#""isCancelled": true"#), allDayTimeZone: chicago).copyable)
+        #expect(try !GraphCalendar.parse(oEvent(#""responseStatus": {"response": "declined"}"#), allDayTimeZone: chicago).copyable)
         var free = oEvent(""); free["showAs"] = "free"
-        #expect(try !GraphCalendar.parse(free, localTimeZone: chicago).copyable)
+        #expect(try !GraphCalendar.parse(free, allDayTimeZone: chicago).copyable)
         var elsewhere = oEvent(""); elsewhere["showAs"] = "workingElsewhere"
-        #expect(try !GraphCalendar.parse(elsewhere, localTimeZone: chicago).copyable)
+        #expect(try !GraphCalendar.parse(elsewhere, allDayTimeZone: chicago).copyable)
     }
 
     @Test func flags() throws {
-        #expect(try GraphCalendar.parse(oEvent(#""sensitivity": "confidential""#), localTimeZone: chicago).isPrivate)
+        #expect(try GraphCalendar.parse(oEvent(#""sensitivity": "confidential""#), allDayTimeZone: chicago).isPrivate)
         #expect(try GraphCalendar.parse(oEvent(#""responseStatus": {"response": "tentativelyAccepted"}"#),
-                                        localTimeZone: chicago).isTentative)
+                                        allDayTimeZone: chicago).isTentative)
         var tent = oEvent(""); tent["showAs"] = "tentative"
-        #expect(try GraphCalendar.parse(tent, localTimeZone: chicago).isTentative)
+        #expect(try GraphCalendar.parse(tent, allDayTimeZone: chicago).isTentative)
         // Graph may change the id's case; calsync.py compares case-insensitively.
         let marked = try GraphCalendar.parse(oEvent(
             #""singleValueExtendedProperties": [{"id": "String {6F1C2A8E-4B7D-4E2A-9C51-3D8E0F7A2B94} Name calsync_src", "value": "google:g1"}]"#),
-            localTimeZone: chicago)
+            allDayTimeZone: chicago)
         #expect(marked.mark == "google:g1")
     }
 
@@ -203,7 +203,7 @@ private func oEvent(_ extra: String) -> [String: Any] {
             return req.httpMethod == "DELETE" ? (404, "") : (201, "{}")
         }
         let o = GraphCalendar(auth: signedInAuth("Microsoft", transport: transport), transport: transport,
-                              localTimeZone: chicago)
+                              fallbackTimeZone: chicago)
         let src = Event(side: .google, id: "g1", title: "Holiday",
                         time: .allDay(start: LocalDate(year: 2026, month: 11, day: 26),
                                       end: LocalDate(year: 2026, month: 11, day: 27)), updated: old)

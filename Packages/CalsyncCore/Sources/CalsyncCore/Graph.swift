@@ -4,22 +4,31 @@ import Foundation
 /// calsync.py exactly so the app recognizes the script's copies.
 public let graphMarkPropertyID = "String {6f1c2a8e-4b7d-4e2a-9c51-3d8e0f7a2b94} Name calsync_src"
 
+/// Maps Graph's mailbox time zone (usually a Windows name such as
+/// "Central Standard Time", sometimes an IANA name) to a TimeZone.
+public func ianaTimeZone(forMailboxTimeZone name: String) -> TimeZone? {
+    if let id = windowsTimeZones[name] { return TimeZone(identifier: id) }
+    if name.contains("/") || name == "UTC" { return TimeZone(identifier: name) }
+    return nil
+}
+
 /// Microsoft Graph v1.0, default calendar.
 public actor GraphCalendar: CalendarProvider {
     public nonisolated let side = Side.outlook
     let auth: AccountAuth
     let transport: HTTPTransport
-    let localTimeZone: TimeZone
+    let fallbackTimeZone: TimeZone
     private var mailboxTimeZone: String?
 
     static let base = "https://graph.microsoft.com/v1.0"
 
-    /// `localTimeZone` is used to read all-day events back as dates, as
-    /// calsync.py does with the Mac's time zone.
-    public init(auth: AccountAuth, transport: HTTPTransport, localTimeZone: TimeZone = .current) {
+    /// All-day events are read back as dates in the mailbox's time zone, so
+    /// every computer agrees on them. `fallbackTimeZone` is used only if the
+    /// mailbox's zone has a name we can't map.
+    public init(auth: AccountAuth, transport: HTTPTransport, fallbackTimeZone: TimeZone = .current) {
         self.auth = auth
         self.transport = transport
-        self.localTimeZone = localTimeZone
+        self.fallbackTimeZone = fallbackTimeZone
     }
 
     private func request(_ method: String, _ url: URL, body: [String: Any]? = nil,
@@ -50,19 +59,24 @@ public actor GraphCalendar: CalendarProvider {
                 + "sensitivity,responseStatus,isCancelled,type"),
             ("$expand", "singleValueExtendedProperties($filter=id eq '\(graphMarkPropertyID)')"),
         ])
-        var out: [Event] = []
+        var items: [[String: Any]] = []
         while let next = url {
             let data = try jsonObject(try await request("GET", next))
-            for item in data["value"] as? [[String: Any]] ?? [] {
-                out.append(try Self.parse(item, localTimeZone: localTimeZone))
-            }
+            items += data["value"] as? [[String: Any]] ?? []
             url = (data["@odata.nextLink"] as? String).flatMap(URL.init(string:))
         }
-        return out
+        let hasAllDay = items.contains { ($0["isAllDay"] as? Bool) == true }
+        let tz = hasAllDay ? try await allDayTimeZone() : fallbackTimeZone
+        return try items.map { try Self.parse($0, allDayTimeZone: tz) }
+    }
+
+    /// The mailbox's time zone as a TimeZone, for reading all-day events.
+    func allDayTimeZone() async throws -> TimeZone {
+        ianaTimeZone(forMailboxTimeZone: try await mailboxTZ()) ?? fallbackTimeZone
     }
 
     /// Mirrors calsync.py's `Outlook._parse`.
-    public static func parse(_ e: [String: Any], localTimeZone: TimeZone) throws -> Event {
+    public static func parse(_ e: [String: Any], allDayTimeZone: TimeZone) throws -> Event {
         guard let id = e["id"] as? String,
               let s = ((e["start"] as? [String: Any])?["dateTime"] as? String).flatMap(parseTimestamp),
               let en = ((e["end"] as? [String: Any])?["dateTime"] as? String).flatMap(parseTimestamp)
@@ -72,8 +86,8 @@ public actor GraphCalendar: CalendarProvider {
         }
         let isAllDay = (e["isAllDay"] as? Bool) ?? false
         let time: EventTime = isAllDay
-            // Returned as UTC; shift back to local time to recover the dates.
-            ? .allDay(start: LocalDate(s, in: localTimeZone), end: LocalDate(en, in: localTimeZone))
+            // Returned as UTC; shift back to the mailbox's zone to recover the dates.
+            ? .allDay(start: LocalDate(s, in: allDayTimeZone), end: LocalDate(en, in: allDayTimeZone))
             : .timed(start: s, end: en)
 
         let props = e["singleValueExtendedProperties"] as? [[String: Any]] ?? []
@@ -125,9 +139,12 @@ public actor GraphCalendar: CalendarProvider {
         return Self.body(for: src, settings: settings, mailboxTimeZone: tz)
     }
 
+    /// `transactionId` makes a repeated create (from another computer, or a
+    /// retry) return the existing event instead of making a second one.
     public func create(from source: Event, settings: SyncSettings) async throws {
-        let b = try await body(for: source, settings: settings)
-        _ = try await request("POST", makeURL("\(Self.base)/me/events"), body: b)
+        var b = try await body(for: source, settings: settings)
+        b["transactionId"] = idempotencyToken(for: source.key, at: Date())
+        _ = try await request("POST", makeURL("\(Self.base)/me/events"), body: b, allowedErrors: [409])
     }
 
     public func update(_ copy: Event, from source: Event, settings: SyncSettings) async throws {
