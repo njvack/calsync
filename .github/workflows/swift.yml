@@ -18,10 +18,10 @@ jobs:
 
   app-build:
     runs-on: macos-26
-    if: ${{ hashFiles('Calsync.xcodeproj/project.pbxproj') != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build app (unsigned)
+        if: ${{ hashFiles('Calsync.xcodeproj/project.pbxproj') != '' }}
         run: >
           xcodebuild -project Calsync.xcodeproj -scheme Calsync -configuration Debug
           -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
