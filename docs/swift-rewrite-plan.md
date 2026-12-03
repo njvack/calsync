@@ -182,12 +182,12 @@ Menu bar extra (SF Symbol `arrow.triangle.2.circlepath`, with a warning variant 
 - Status line: "Synced 2 min ago" or the last error, such as "Microsoft sign-in expired".
 - Sync Now
 - Preview… (dry run)
-- Show copies… / Remove all copies…
+- Show copies… (a window with a Remove All button and a confirmation)
 - Open Log
 - Settings…
 - Quit
 
-Settings window: account section (sign in / sign out / signed-in email for each account, client and tenant IDs), sync section (calendar ID, window, settle time, min prefix, private title, verbose logging), and a "Launch at login" toggle.
+Settings window: account section (sign in / sign out / signed-in email for each account, client and tenant IDs), sync section (calendar ID, window, settle time, min prefix, private title, verbose logging), a "Sync automatically" toggle (off on first launch, so the app doesn't race the launchd job before switchover), and a "Launch at login" toggle.
 
 ## Testing approach
 

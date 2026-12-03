@@ -15,7 +15,36 @@ Each pass (every 90 s while the Mac is awake, and once on wake):
 
 Private events are copied with the title "Busy". If any fetch fails, the run makes no changes.
 
-## Setup
+## Mac app
+
+`Calsync.xcodeproj` builds a menu bar app that does the same thing as the script. It uses the same hidden marker on its copies, so it picks up copies the script already made. See `docs/swift-rewrite-plan.md` for the design. It needs macOS 26 and Xcode 26.
+
+### One-time setup
+
+1. **Google:** in the same Google Cloud project, under Google Auth Platform › Clients, create a client of type **iOS** with bundle ID `com.github.njvack.calsync`. Copy its client ID. (The Desktop client the script uses can't redirect back to an app; iOS clients can, and they have no secret.)
+2. **Microsoft:** in the existing app registration, under Authentication › Mobile and desktop applications, add the redirect URI `msauth.com.github.njvack.calsync://auth`.
+3. Open `Calsync.xcodeproj`, select the Calsync target, and under Signing & Capabilities pick your team (a free Personal Team works). Use a stable team: with ad-hoc signing, macOS asks for Keychain access again after every rebuild.
+4. If you change the bundle ID, use the new one in steps 1 and 2. Settings shows the exact redirect URIs to register.
+5. Build with Product › Archive (or Build), and copy `Calsync.app` to `/Applications`.
+
+### Switching over from the script
+
+1. Open Calsync from `/Applications`. It shows an icon in the menu bar, not the Dock.
+2. In Settings, enter the Google client ID, the Microsoft client and tenant IDs (same as `config.toml`), and sign in to both accounts. Leave "Sync automatically" off for now.
+3. Choose Preview… from the menu. With the launchd job still running, it should say "Nothing to do", or list only what `~/bin/calsync.py run --dry-run` would also do.
+4. Stop the script: `launchctl bootout gui/$(id -u)/local.calsync` and `rm ~/Library/LaunchAgents/local.calsync.plist`.
+5. In Settings, turn on "Sync automatically" and "Launch at login".
+6. Open Log from the menu to watch it. The file is `~/Library/Containers/com.github.njvack.calsync/Data/Library/Logs/calsync.log`, so `tail -f` works too.
+
+Show Copies… is the app's `ours`, with a Remove All button for `ours --delete`.
+
+### Tests
+
+`cd Packages/CalsyncCore && swift test` runs the sync logic tests, including a port of `tests/test_plan.py`. CI runs them and builds the app on every pull request.
+
+## Python script
+
+### Setup
 
 1. **Microsoft app:** under Authentication, add a "Mobile and desktop applications" platform with redirect URI `http://localhost`. Copy the client ID and tenant ID from Overview.
 2. **Google app:** under Google Auth Platform › Clients, create an OAuth client of type **Desktop app** and download its JSON.
@@ -48,13 +77,13 @@ To stop: `launchctl bootout gui/$(id -u)/local.calsync`.
 
 To undo everything the script created: `~/bin/calsync.py ours` lists its copies, and `~/bin/calsync.py ours --delete` removes them.
 
-## Notes
+### Notes
 
 - Network failures (timeouts, connection errors, HTTP 429/5xx) are silent and the next run catches up. Add `-v` to log them as one line, or `--debug` for full tracebacks. Other errors, like an expired sign-in or a 403, always log one line.
 - Tokens are stored in `~/.config/calsync/` with mode 600. If Microsoft sign-in expires (your university's policies may force this occasionally), the log says so; rerun `auth`.
 - Old CalendarBridge "Copy" events look like native events to this script, so they suppress copies rather than causing new ones. Remove them when convenient.
 - To catch title variations the prefix rule misses, run `--dry-run` and look for `create` lines that duplicate something already on the other calendar.
 
-## Tests
+### Tests
 
 `python3 tests/test_plan.py` checks the matching and reconcile logic against fake calendars. It needs no dependencies or network access.
