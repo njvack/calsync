@@ -231,5 +231,5 @@ xcuserdata/
 DerivedData/
 .build/
 .swiftpm/
-Config/Local.xcconfig
+macos/Config/Local.xcconfig
 .DS_Store
