@@ -119,4 +119,4 @@ To undo everything the script created: `~/bin/calsync.py ours` lists its copies,
 
 ### Tests
 
-`python3 python/tests/test_plan.py` checks the matching and reconcile logic against fake calendars. It needs no dependencies or network access.
+`python3 python/tests/test_plan.py` checks the matching and reconcile logic against fake calendars. It needs no dependencies or network access. CI runs it when anything in `python/` changes.
