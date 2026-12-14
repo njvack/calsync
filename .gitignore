@@ -224,3 +224,7 @@ client_secret*.json
 *token*.json
 msal_cache.json
 config.toml
+
+# Xcode: per-user state and local signing settings
+xcuserdata/
+Config/Local.xcconfig
