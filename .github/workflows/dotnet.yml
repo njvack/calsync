@@ -25,7 +25,7 @@ jobs:
       - name: Test Calsync.Core
         run: dotnet test
 
-  windows-tests:
+  windows:
     runs-on: windows-latest
     defaults:
       run:
@@ -37,3 +37,17 @@ jobs:
           global-json-file: windows/global.json
       - name: Test Calsync.Core on Windows
         run: dotnet test
+      - name: Publish Calsync.exe
+        run: |
+          dotnet publish src/Calsync.Tray -c Release -r win-x64 -o ../publish/x64
+          dotnet publish src/Calsync.Tray -c Release -r win-arm64 -o ../publish/arm64
+      - name: Upload x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calsync-win-x64
+          path: publish/x64/Calsync.exe
+      - name: Upload ARM64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calsync-win-arm64
+          path: publish/arm64/Calsync.exe

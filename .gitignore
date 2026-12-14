@@ -241,3 +241,4 @@ windows/**/TestResults/
 *.user
 .vs/
 .idea/
+/publish/
