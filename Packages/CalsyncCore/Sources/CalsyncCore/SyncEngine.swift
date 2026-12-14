@@ -9,10 +9,12 @@ public enum PassOutcome: Sendable {
     case failure(String)
     /// Another computer holds the lease and is syncing instead.
     case skipped(holder: String)
+    /// A pass was already running here, so this one didn't run.
+    case alreadyRunning
 
     public var isError: Bool {
         switch self {
-        case .success, .transientFailure, .skipped: return false
+        case .success, .transientFailure, .skipped, .alreadyRunning: return false
         case .signInRequired, .failure: return true
         }
     }
@@ -38,25 +40,47 @@ public struct OurCopy: Sendable, Hashable, Identifiable {
     public var line: String { "\(describe(event)) <- \(event.mark ?? "")" }
 }
 
+/// Lets one pass run at a time. Share one gate between every engine that
+/// writes to the same calendars.
+public actor PassGate {
+    private var running = false
+
+    public init() {}
+
+    /// True if the caller may start a pass; it must call `leave()` after.
+    func enter() -> Bool {
+        if running { return false }
+        running = true
+        return true
+    }
+
+    func leave() {
+        running = false
+    }
+}
+
 /// Runs sync passes between a Google and an Outlook calendar, the way
 /// calsync.py's `cmd_run` and `cmd_ours` do.
 public struct SyncEngine: Sendable {
     let google: CalendarProvider
     let outlook: CalendarProvider
     let lease: SyncLease?
+    let gate: PassGate
     let settings: SyncSettings
     let verbose: Bool
     let log: @Sendable (String) -> Void
     let now: @Sendable () -> Date
 
     /// With a `lease`, a pass that changes anything first makes sure no other
-    /// computer is syncing the same calendars.
+    /// computer is syncing the same calendars. Engines that share a `gate`
+    /// never run two passes at once.
     public init(google: CalendarProvider, outlook: CalendarProvider, lease: SyncLease? = nil,
-                settings: SyncSettings, verbose: Bool = false, log: @escaping @Sendable (String) -> Void,
+                gate: PassGate = PassGate(), settings: SyncSettings, verbose: Bool = false, log: @escaping @Sendable (String) -> Void,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.google = google
         self.outlook = outlook
         self.lease = lease
+        self.gate = gate
         self.settings = settings
         self.verbose = verbose
         self.log = log
@@ -65,8 +89,22 @@ public struct SyncEngine: Sendable {
 
     /// One pass. Fetches both calendars before changing anything; any fetch
     /// error ends the pass with no writes. A dry run returns the planned
-    /// actions without applying or logging them.
+    /// actions without applying or logging them. A pass that would change
+    /// anything returns `.alreadyRunning` right away if another is running;
+    /// a dry run doesn't wait for or block other passes.
     public func runPass(dryRun: Bool = false) async -> PassResult {
+        if dryRun { return await pass(dryRun: true) }
+        guard await gate.enter() else {
+            var result = PassResult()
+            result.outcome = .alreadyRunning
+            return result
+        }
+        let result = await pass(dryRun: false)
+        await gate.leave()
+        return result
+    }
+
+    private func pass(dryRun: Bool) async -> PassResult {
         var result = PassResult()
         do {
             let now = now()
@@ -149,7 +187,7 @@ public struct SyncEngine: Sendable {
 
     private func report(_ outcome: PassOutcome) {
         switch outcome {
-        case .success, .skipped: break
+        case .success, .skipped, .alreadyRunning: break
         case .transientFailure(let msg): if verbose { log("skipped: \(msg)") }
         case .signInRequired(let account): log("error: \(account) sign-in expired or missing; sign in again in Settings.")
         case .failure(let msg): log("error: \(msg)")

@@ -82,6 +82,9 @@ struct CopiesView: View {
         .padding()
         .frame(minWidth: 480, minHeight: 300)
         .task { load() }
+        .onChange(of: model.removeAllRequested) { _, requested in
+            if requested { load() }
+        }
         .confirmationDialog("Remove \(copies?.count ?? 0) copies from both calendars?",
                             isPresented: $confirming) {
             Button("Remove All", role: .destructive) { removeAll() }
@@ -100,6 +103,10 @@ struct CopiesView: View {
                 copies = try await model.listCopies()
             } catch {
                 self.error = message(error)
+            }
+            if model.removeAllRequested {
+                model.removeAllRequested = false
+                confirming = !(copies ?? []).isEmpty
             }
         }
     }

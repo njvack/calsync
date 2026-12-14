@@ -50,6 +50,45 @@ private func engine(_ g: FakeCalendar, _ o: FakeCalendar, log: LogCollector, ver
         #expect(log.lines.isEmpty)
     }
 
+    @Test func concurrentPassesRunOnce() async {
+        let g = FakeCalendar(.google, [ev(.google, "g1", "Lab", 9)])
+        let o = FakeCalendar(.outlook, [])
+        await g.setListDelay(.milliseconds(200))
+        let log = LogCollector()
+        let gate = PassGate()
+        let e1 = SyncEngine(google: g, outlook: o, gate: gate, settings: SyncSettings(),
+                            log: { log.append($0) }, now: { now })
+        let e2 = SyncEngine(google: g, outlook: o, gate: gate, settings: SyncSettings(),
+                            log: { log.append($0) }, now: { now })
+        async let r1 = e1.runPass()
+        async let r2 = e2.runPass()
+        let outcomes = await [r1.outcome, r2.outcome]
+        let skipped = outcomes.filter { if case .alreadyRunning = $0 { return true } else { return false } }
+        #expect(skipped.count == 1)
+        #expect(await g.listCalls == 1)
+        #expect(await o.writes == ["create google:g1"])
+
+        // The gate opens again once the pass is done.
+        await g.setListDelay(nil)
+        let r3 = await e1.runPass()
+        #expect(r3.outcome.isError == false)
+        if case .alreadyRunning = r3.outcome { Issue.record("gate stayed closed") }
+    }
+
+    @Test func dryRunIgnoresGate() async {
+        let g = FakeCalendar(.google, [ev(.google, "g1", "Lab", 9)])
+        let o = FakeCalendar(.outlook, [])
+        await g.setListDelay(.milliseconds(200))
+        let log = LogCollector()
+        let e = engine(g, o, log: log)
+        async let real = e.runPass()
+        try? await Task.sleep(for: .milliseconds(50))
+        let dry = await e.runPass(dryRun: true)
+        _ = await real
+        #expect(dry.actions.count == 1)
+        if case .alreadyRunning = dry.outcome { Issue.record("dry run was blocked") }
+    }
+
     @Test func transientIsQuietUnlessVerbose() async {
         for verbose in [false, true] {
             let g = FakeCalendar(.google)

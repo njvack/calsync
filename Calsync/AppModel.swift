@@ -25,10 +25,15 @@ final class AppModel {
     private(set) var otherSyncer: String?
     private(set) var accounts: [Account: String] = [:]   // account -> email
     private(set) var launchAtLoginStatus: SMAppService.Status = SMAppService.mainApp.status
+    /// Set by the menu's Remove All Copies item; the copies window asks to
+    /// confirm once it has counted them.
+    var removeAllRequested = false
 
     @ObservationIgnored private let transport = URLSessionTransport()
     @ObservationIgnored private let tokenStore = KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "calsync")
     @ObservationIgnored private let webAuth = WebAuth()
+    /// Shared by every engine, so only one pass runs at a time.
+    @ObservationIgnored private let passGate = PassGate()
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private var sleepObserver: NSObjectProtocol?
@@ -119,7 +124,7 @@ final class AppModel {
         let lease = GoogleCalendarLease(auth: try auth(.google), transport: transport,
                                         calendarID: sync.googleCalendarID, owner: leaseOwner)
         let log = self.log
-        return SyncEngine(google: google, outlook: outlook, lease: lease, settings: sync,
+        return SyncEngine(google: google, outlook: outlook, lease: lease, gate: passGate, settings: sync,
                           verbose: settings.logNetworkFailures, log: { log.write($0) })
     }
 
@@ -145,7 +150,7 @@ final class AppModel {
         case .skipped(let holder):
             otherSyncer = holder
             lastError = nil
-        case .transientFailure:
+        case .transientFailure, .alreadyRunning:
             break  // Quiet; the next pass catches up.
         case .signInRequired(let account):
             lastError = "\(account) sign-in expired"
@@ -167,7 +172,7 @@ final class AppModel {
             let engine = try makeEngine()
             let result = await engine.runPass(dryRun: true)
             switch result.outcome {
-            case .success, .skipped: return .success(result)
+            case .success, .skipped, .alreadyRunning: return .success(result)
             case .transientFailure(let m), .failure(let m): return .failure(SyncError.badResponse(m))
             case .signInRequired(let a): return .failure(SyncError.signInRequired(account: a))
             }
