@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The sync logic, with no UI or Windows dependencies, so it builds and
+       tests on macOS and Linux too. Port of macos/Packages/CalsyncCore. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Calsync.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Calsync.Core.Tests" />
+  </ItemGroup>
+
+</Project>
