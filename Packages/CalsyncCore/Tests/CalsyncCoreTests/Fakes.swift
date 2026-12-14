@@ -59,6 +59,8 @@ actor FakeCalendar: CalendarProvider {
     var writes: [String] = []
     var listError: Error?
     var writeError: Error?
+    var listCalls = 0
+    var listDelay: Duration?
 
     init(_ side: Side, _ events: [Event] = []) {
         self.side = side
@@ -67,8 +69,11 @@ actor FakeCalendar: CalendarProvider {
 
     func setListError(_ e: Error?) { listError = e }
     func setWriteError(_ e: Error?) { writeError = e }
+    func setListDelay(_ d: Duration?) { listDelay = d }
 
     func list(from start: Date, to end: Date) async throws -> [Event] {
+        listCalls += 1
+        if let listDelay { try await Task.sleep(for: listDelay) }
         if let listError { throw listError }
         return events
     }

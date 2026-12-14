@@ -58,6 +58,11 @@ struct MenuContent: View {
             .disabled(!model.isSignedIn)
         Button("Show Copies…") { show("copies") }
             .disabled(!model.isSignedIn)
+        Button("Remove All Copies…") {
+            model.removeAllRequested = true
+            show("copies")
+        }
+        .disabled(!model.isSignedIn)
         Divider()
         Button("Open Log") { model.openLog() }
         Button("Settings…") {

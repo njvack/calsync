@@ -133,6 +133,17 @@ private func p(_ side: Side, _ src: [Event], _ dst: [Event]) -> [Action] {
         #expect(kinds(p(.google, [allDay], [timed])) == ["create g1"])
     }
 
+    @Test func defaultsMatchScript() {
+        // calsync.py: DEFAULTS, and google.calendar_id defaults to "primary".
+        let d = SyncSettings()
+        #expect(d.daysBack == 1)
+        #expect(d.daysAhead == 60)
+        #expect(d.settleSeconds == 60)
+        #expect(d.minPrefix == 4)
+        #expect(d.privateTitle == "Busy")
+        #expect(d.googleCalendarID == "primary")
+    }
+
     @Test func window() {
         let n = utcDate(2026, 11, 9, 21, 30)
         let (t0, t1) = syncWindow(settings, now: n)
