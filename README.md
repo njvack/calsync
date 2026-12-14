@@ -15,17 +15,25 @@ Each pass (every 90 s while the Mac is awake, and once on wake):
 
 Private events are copied with the title "Busy". If any fetch fails, the run makes no changes.
 
+The repository has three implementations of the same sync, sharing calendar markers but no code:
+
+| Folder | What | Status |
+| --- | --- | --- |
+| `macos/` | Swift/SwiftUI menu bar app | In daily use |
+| `windows/` | C#/.NET tray app | Sync core and tests only; no app yet |
+| `python/` | The original script, run by launchd | Superseded by the Mac app |
+
 ## Mac app
 
-`Calsync.xcodeproj` builds a menu bar app that does the same thing as the script. It uses the same hidden marker on its copies, so it picks up copies the script already made. See `docs/swift-rewrite-plan.md` for the design. It needs macOS 26 and Xcode 26.
+`macos/Calsync.xcodeproj` builds a menu bar app that does the same thing as the script. It uses the same hidden marker on its copies, so it picks up copies the script already made. See `docs/swift-rewrite-plan.md` for the design. It needs macOS 26 and Xcode 26.
 
 ### One-time setup
 
 1. **Google:** in the same Google Cloud project, under Google Auth Platform › Clients, create a client of type **iOS** with bundle ID `com.github.njvack.calsync`. Copy its client ID. (The Desktop client the script uses can't redirect back to an app; iOS clients can, and they have no secret.)
 2. **Microsoft:** in the existing app registration, under Authentication › Mobile and desktop applications, add the redirect URI `msauth.com.github.njvack.calsync://auth`.
-3. Set your signing team without touching the project file: `cp Config/Local.xcconfig.example Config/Local.xcconfig` and put your team ID in it (Xcode › Settings › Accounts shows it; a free Personal Team works). `Local.xcconfig` is gitignored. Don't pick the team in Xcode's Signing & Capabilities tab, because that writes it into `project.pbxproj`. Use a stable team: with ad-hoc signing, macOS asks for Keychain access again after every rebuild.
+3. Set your signing team without touching the project file: `cp macos/Config/Local.xcconfig.example macos/Config/Local.xcconfig` and put your team ID in it (Xcode › Settings › Accounts shows it; a free Personal Team works). `Local.xcconfig` is gitignored. Don't pick the team in Xcode's Signing & Capabilities tab, because that writes it into `project.pbxproj`. Use a stable team: with ad-hoc signing, macOS asks for Keychain access again after every rebuild.
 4. To use a different bundle ID, set `PRODUCT_BUNDLE_IDENTIFIER` in `Config/Local.xcconfig` and use it in steps 1 and 2. Settings shows the exact redirect URIs to register.
-5. Run `scripts/install-app.sh`. It builds a Release copy into `build/` (gitignored), quits any running Calsync, installs it in `/Applications`, and opens it. You can also build in Xcode and copy `Calsync.app` yourself.
+5. Run `macos/scripts/install-app.sh`. It builds a Release copy into `build/` (gitignored), quits any running Calsync, installs it in `/Applications`, and opens it. You can also build in Xcode and copy `Calsync.app` yourself.
 
 ### Switching over from the script
 
@@ -42,9 +50,32 @@ The app can run on more than one computer at once. Only one syncs at a time, usi
 
 ### Tests
 
-`cd Packages/CalsyncCore && swift test` runs the sync logic tests, including a port of `tests/test_plan.py`. CI runs them and builds the app on every pull request.
+`cd macos/Packages/CalsyncCore && swift test` runs the sync logic tests, including a port of `python/tests/test_plan.py`. CI runs them and builds the app on every pull request.
+
+## Windows app
+
+`windows/` is the start of a Windows tray app in C# on .NET 10. So far it has `Calsync.Core`, a port of the Swift `CalsyncCore` package, and its tests; the tray app comes next. It uses the same markers, copy IDs and lease event as the Mac app, so a PC and a Mac can sync the same calendars.
+
+It signs in with loopback redirects instead of the Mac app's custom URL schemes:
+
+- **Google:** the **Desktop app** client from the Python setup (client ID and secret). Google only allows loopback redirects for desktop apps, so the Mac app's iOS client won't work here.
+- **Microsoft:** the same app registration, using the `http://localhost` redirect from the Python setup.
+
+### Building and testing
+
+Install the .NET 10 SDK (`brew install --cask dotnet-sdk` on a Mac, `winget install Microsoft.DotNet.SDK.10` on Windows), then:
+
+```sh
+cd windows
+dotnet build
+dotnet test
+```
+
+The core targets plain `net10.0`, so this works on macOS and Linux too. CI runs the tests on Ubuntu and Windows.
 
 ## Python script
+
+The script and its files are in `python/`. Run the commands below from that folder.
 
 ### Setup
 
@@ -88,4 +119,4 @@ To undo everything the script created: `~/bin/calsync.py ours` lists its copies,
 
 ### Tests
 
-`python3 tests/test_plan.py` checks the matching and reconcile logic against fake calendars. It needs no dependencies or network access.
+`python3 python/tests/test_plan.py` checks the matching and reconcile logic against fake calendars. It needs no dependencies or network access.
