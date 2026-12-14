@@ -225,6 +225,11 @@ client_secret*.json
 msal_cache.json
 config.toml
 
-# Xcode: per-user state and local signing settings
+# Xcode and SwiftPM: per-user state, build output, local signing settings
 xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
 Config/Local.xcconfig
+.DS_Store
