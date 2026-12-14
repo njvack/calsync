@@ -231,5 +231,13 @@ xcuserdata/
 DerivedData/
 .build/
 .swiftpm/
-Config/Local.xcconfig
+macos/Config/Local.xcconfig
 .DS_Store
+
+# .NET build output and per-user IDE state
+windows/**/bin/
+windows/**/obj/
+windows/**/TestResults/
+*.user
+.vs/
+.idea/

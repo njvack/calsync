@@ -3,7 +3,9 @@ name: Swift
 on:
   push:
     branches: [main]
+    paths: ['macos/**', '.github/workflows/swift.yml']
   pull_request:
+    paths: ['macos/**', '.github/workflows/swift.yml']
 
 jobs:
   core-tests:
@@ -13,7 +15,7 @@ jobs:
       - name: Show toolchain
         run: xcodebuild -version && swift --version
       - name: Test CalsyncCore
-        working-directory: Packages/CalsyncCore
+        working-directory: macos/Packages/CalsyncCore
         run: swift test
 
   app-build:
@@ -21,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app (unsigned)
-        if: ${{ hashFiles('Calsync.xcodeproj/project.pbxproj') != '' }}
+        if: ${{ hashFiles('macos/Calsync.xcodeproj/project.pbxproj') != '' }}
         run: >
-          xcodebuild -project Calsync.xcodeproj -scheme Calsync -configuration Debug
+          xcodebuild -project macos/Calsync.xcodeproj -scheme Calsync -configuration Debug
           -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
