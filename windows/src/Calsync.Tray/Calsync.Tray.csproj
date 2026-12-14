@@ -31,10 +31,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../Calsync.Core/Calsync.Core.csproj" />
   </ItemGroup>
 
