@@ -23,7 +23,7 @@ Private events are copied with the title "Busy". If any fetch fails, the run mak
 
 1. **Google:** in the same Google Cloud project, under Google Auth Platform › Clients, create a client of type **iOS** with bundle ID `com.github.njvack.calsync`. Copy its client ID. (The Desktop client the script uses can't redirect back to an app; iOS clients can, and they have no secret.)
 2. **Microsoft:** in the existing app registration, under Authentication › Mobile and desktop applications, add the redirect URI `msauth.com.github.njvack.calsync://auth`.
-3. Open `Calsync.xcodeproj`, select the Calsync target, and under Signing & Capabilities pick your team (a free Personal Team works). Use a stable team: with ad-hoc signing, macOS asks for Keychain access again after every rebuild.
+3. Set your signing team without touching the project file: `cp Config/Local.xcconfig.example Config/Local.xcconfig` and put your team ID in it (Xcode › Settings › Accounts shows it; a free Personal Team works). `Local.xcconfig` is gitignored. Don't pick the team in Xcode's Signing & Capabilities tab, because that writes it into `project.pbxproj`. Use a stable team: with ad-hoc signing, macOS asks for Keychain access again after every rebuild.
 4. If you change the bundle ID, use the new one in steps 1 and 2. Settings shows the exact redirect URIs to register.
 5. Build with Product › Archive (or Build), and copy `Calsync.app` to `/Applications`.
 

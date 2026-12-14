@@ -12,6 +12,7 @@
 
 /* Begin PBXFileReference section */
 		CA0000000000000000000001 /* Calsync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Calsync.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA0000000000000000000030 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -38,8 +39,17 @@
 			isa = PBXGroup;
 			children = (
 				CA0000000000000000000002 /* Calsync */,
+				CA0000000000000000000031 /* Config */,
 				CA0000000000000000000005 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CA0000000000000000000031 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				CA0000000000000000000030 /* Signing.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		CA0000000000000000000005 /* Products */ = {
@@ -173,11 +183,11 @@
 		};
 		CA0000000000000000000024 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CA0000000000000000000030 /* Signing.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -202,11 +212,11 @@
 		};
 		CA0000000000000000000025 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CA0000000000000000000030 /* Signing.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
