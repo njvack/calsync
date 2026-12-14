@@ -1,3 +1,7 @@
 // Copy to Config/Local.xcconfig (gitignored) and fill in your team ID.
 // Find it in Xcode › Settings › Accounts, or at developer.apple.com › Membership.
 DEVELOPMENT_TEAM = ABCDE12345
+
+// Optional: a different bundle ID. If you change it, register the matching
+// Google iOS client and Microsoft redirect URI (Settings shows them).
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.calsync

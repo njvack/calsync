@@ -1,12 +1,10 @@
 // Signing settings for the Calsync app target.
 //
-// Put your own team ID in Config/Local.xcconfig (gitignored), for example:
-//
-//     DEVELOPMENT_TEAM = ABCDE12345
-//
-// Copy Local.xcconfig.example to get started. Without it, the app builds
-// unsigned-for-distribution with no team, which is what CI does.
+// Override these in Config/Local.xcconfig (gitignored). Copy
+// Local.xcconfig.example to get started. Without it, the app builds with no
+// team, which is what CI does.
 
 DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.github.njvack.calsync
 
 #include? "Local.xcconfig"
