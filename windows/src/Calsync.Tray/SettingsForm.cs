@@ -13,6 +13,7 @@ internal sealed class SettingsForm : Form
     private readonly ToolTip _tips = new();
     private readonly TextBox _googleId;
     private readonly TextBox _googleSecret;
+    private readonly CheckBox _startWithWindows = new() { Text = "Start with Windows", AutoSize = true };
     private bool _loading = true;
 
     public SettingsForm(SyncController controller)
@@ -68,19 +69,23 @@ internal sealed class SettingsForm : Form
         Row("", _problem);
 
         Header("General");
-        var launch = new CheckBox { Text = "Launch at login", AutoSize = true, Checked = LaunchAtLogin.IsEnabled };
-        launch.CheckedChanged += (_, _) =>
+        _startWithWindows.Checked = LaunchAtLogin.IsEnabled;
+        _startWithWindows.CheckedChanged += (_, _) =>
         {
-            try { LaunchAtLogin.Set(launch.Checked); }
-            catch (Exception e) { MessageBox.Show(this, e.Message, "Launch at login", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            if (_startWithWindows.Checked == LaunchAtLogin.IsEnabled) return;
+            try { LaunchAtLogin.Set(_startWithWindows.Checked); }
+            catch (Exception e) { MessageBox.Show(this, e.Message, "Start with Windows", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         };
-        Row("", launch);
+        Row("", _startWithWindows);
 
         _controller.Changed += OnControllerChanged;
         FormClosed += (_, _) => _controller.Changed -= OnControllerChanged;
         _loading = false;
         RefreshState();
     }
+
+    /// <summary>The tray menu changed it.</summary>
+    public void RefreshStartWithWindows() => _startWithWindows.Checked = LaunchAtLogin.IsEnabled;
 
     private void OnControllerChanged()
     {
