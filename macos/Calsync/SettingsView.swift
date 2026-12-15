@@ -45,8 +45,8 @@ struct SettingsView: View {
             }
 
             Section("General") {
-                Toggle("Launch at login", isOn: Binding(
-                    get: { model.launchAtLoginStatus == .enabled || model.launchAtLoginStatus == .requiresApproval },
+                Toggle("Start at login", isOn: Binding(
+                    get: { model.launchesAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
                 if model.launchAtLoginStatus == .requiresApproval {

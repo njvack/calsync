@@ -231,6 +231,7 @@ final class AppModel {
     func signInFromMenu(_ account: Account) async {
         do {
             try await signIn(account)
+            offerLaunchAtLogin()
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
             // Canceled by the user.
         } catch {
@@ -260,6 +261,30 @@ final class AppModel {
 
     func refreshLaunchAtLogin() {
         launchAtLoginStatus = SMAppService.mainApp.status
+    }
+
+    var launchesAtLogin: Bool {
+        launchAtLoginStatus == .enabled || launchAtLoginStatus == .requiresApproval
+    }
+
+    /// Asked once, the first time both accounts are signed in.
+    private func offerLaunchAtLogin() {
+        let key = "offeredLaunchAtLogin"
+        refreshLaunchAtLogin()
+        guard isSignedIn, !launchesAtLogin, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let alert = NSAlert()
+        alert.messageText = "Start Calsync when you log in?"
+        alert.informativeText = "Calsync only syncs while it's running. You can change this later from the Calsync menu."
+        alert.addButton(withTitle: "Start at Login")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            setLaunchAtLogin(true)
+            if launchAtLoginStatus == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        }
     }
 
     // MARK: - Misc
