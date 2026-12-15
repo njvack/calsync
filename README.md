@@ -20,7 +20,7 @@ The repository has three implementations of the same sync, sharing calendar mark
 | Folder | What | Status |
 | --- | --- | --- |
 | `macos/` | Swift/SwiftUI menu bar app | In daily use |
-| `windows/` | C#/.NET tray app | Sync core and tests only; no app yet |
+| `windows/` | C#/.NET tray app | MVP, not yet run on a real PC |
 | `python/` | The original script, run by launchd | Superseded by the Mac app |
 
 ## Mac app
@@ -54,12 +54,29 @@ The app can run on more than one computer at once. Only one syncs at a time, usi
 
 ## Windows app
 
-`windows/` is the start of a Windows tray app in C# on .NET 10. So far it has `Calsync.Core`, a port of the Swift `CalsyncCore` package, and its tests; the tray app comes next. It uses the same markers, copy IDs and lease event as the Mac app, so a PC and a Mac can sync the same calendars.
+`windows/` has a Windows tray app in C# on .NET 10 that does the same thing as the Mac app. It uses the same markers, copy IDs and lease event, so a PC and a Mac can sync the same calendars. It's an MVP: it has been built and unit-tested in CI but not yet run on a real PC.
 
-It signs in with loopback redirects instead of the Mac app's custom URL schemes:
+### Getting it
 
-- **Google:** the **Desktop app** client from the Python setup (client ID and secret). Google only allows loopback redirects for desktop apps, so the Mac app's iOS client won't work here.
-- **Microsoft:** the same app registration, using the `http://localhost` redirect from the Python setup.
+Every pull request that touches `windows/` builds `Calsync.exe` on GitHub Actions. Open the run's **Summary** page and download **Calsync-win-x64** (or **Calsync-win-arm64** for an ARM PC or a Windows-on-ARM VM). It's a single self-contained exe; no .NET install is needed. It isn't signed yet, so Windows SmartScreen will warn on first run: choose **More info › Run anyway**.
+
+### One-time setup
+
+It signs in with loopback redirects, so it reuses the clients from the Python setup rather than the Mac app's:
+
+1. **Google:** the **Desktop app** OAuth client. In Settings, choose **Import client JSON…** and pick the `client_secret_*.json` from Google Cloud Console, or paste the client ID and secret. (Google only allows loopback redirects for desktop apps, so the Mac app's iOS client won't work. The Desktop client's secret isn't confidential; Google says so for installed apps.)
+2. **Microsoft:** the same client and tenant IDs. The app registration needs the redirect URI `http://localhost` under Authentication › Mobile and desktop applications, which the Python setup already added. Manage it at [entra.microsoft.com](https://entra.microsoft.com) › App registrations.
+
+### Using it
+
+1. Run `Calsync.exe`. It adds an icon to the notification area (you may need to drag it out of the overflow `^`) and opens Settings on first launch.
+2. Fill in the IDs and sign in to both accounts. Each sign-in opens your browser.
+3. Right-click (or left-click) the icon and choose **Preview…**. If the Mac app is running, it should say "Nothing to do".
+4. In Settings, turn on **Sync automatically** and **Launch at login**.
+
+The menu matches the Mac app: Sync Now, Preview…, Show Copies…, Remove All Copies…, Open Log and Settings…. It syncs every 90 seconds, once after waking, and hands the lease to another computer before sleeping.
+
+Settings, tokens and the log live in `%LOCALAPPDATA%\Calsync`. Tokens are encrypted with DPAPI for your Windows account.
 
 ### Building and testing
 
@@ -67,11 +84,11 @@ Install the .NET 10 SDK (`brew install --cask dotnet-sdk` on a Mac, `winget inst
 
 ```sh
 cd windows
-dotnet build
-dotnet test
+dotnet test                                          # core tests; works on macOS and Linux
+dotnet publish src/Calsync.Tray -c Release -r win-x64 -o publish   # Calsync.exe
 ```
 
-The core targets plain `net10.0`, so this works on macOS and Linux too. CI runs the tests on Ubuntu and Windows.
+`Calsync.Core` targets plain `net10.0`. `Calsync.Tray` is WinForms: it builds anywhere but only runs on Windows.
 
 ## Python script
 

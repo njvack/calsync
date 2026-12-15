@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Windows tray app. Builds anywhere (EnableWindowsTargeting) but only
+       runs on Windows. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>Calsync.Tray</RootNamespace>
+    <AssemblyName>Calsync</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>calsync.ico</ApplicationIcon>
+    <Product>Calsync</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- `dotnet publish -r win-x64` (or win-arm64) makes one self-contained
+       Calsync.exe that needs no .NET install. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="calsync.ico" />
+    <EmbeddedResource Include="calsync-error.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Calsync.Core/Calsync.Core.csproj" />
+  </ItemGroup>
+
+</Project>
