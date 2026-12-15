@@ -38,7 +38,7 @@ The repository has three implementations of the same sync, sharing calendar mark
 ### Switching over from the script
 
 1. Open Calsync from `/Applications`. It shows an icon in the menu bar, not the Dock.
-2. In Settings, enter the Google client ID, the Microsoft client and tenant IDs (same as `config.toml`), and sign in to both accounts. Leave "Sync automatically" off for now.
+2. In Settings, enter the Google client ID, the Microsoft client and tenant IDs (same as `config.toml`). Then sign in to both calendars from the Calsync menu. Leave "Sync automatically" off for now.
 3. Choose Preview… from the menu. With the launchd job still running, it should say "Nothing to do", or list only what `~/bin/calsync.py run --dry-run` would also do.
 4. Stop the script: `launchctl bootout gui/$(id -u)/local.calsync` and `rm ~/Library/LaunchAgents/local.calsync.plist`.
 5. In Settings, turn on "Sync automatically" and "Launch at login".

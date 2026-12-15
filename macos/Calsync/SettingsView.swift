@@ -1,4 +1,3 @@
-import AuthenticationServices
 import CalsyncCore
 import ServiceManagement
 import SwiftUI
@@ -60,6 +59,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .textFieldStyle(.roundedBorder)
         .frame(width: 560)
         .frame(minHeight: 520)
         .onAppear { model.refreshLaunchAtLogin() }
@@ -70,23 +70,14 @@ private struct AccountRow: View {
     @Environment(AppModel.self) private var model
     let account: Account
     let config: () throws -> OAuthConfig
-    @State private var busy = false
-    @State private var error: String?
 
     var body: some View {
         let configResult = Result { try config() }
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                if let email = model.accounts[account] {
-                    Text("Signed in as \(email)")
-                    Spacer()
-                    Button("Sign Out") { model.signOut(account) }
-                } else {
-                    Text("Not signed in").foregroundStyle(.secondary)
-                    Spacer()
-                    Button(busy ? "Signing In…" : "Sign In") { signIn() }
-                        .disabled(busy || (try? configResult.get()) == nil)
-                }
+            if let email = model.accounts[account] {
+                Text("Signed in as \(email)")
+            } else {
+                Text("Not signed in. Sign in from the Calsync menu.").foregroundStyle(.secondary)
             }
             switch configResult {
             case .success(let c):
@@ -96,26 +87,6 @@ private struct AccountRow: View {
             case .failure(let e):
                 Text((e as? SyncError)?.description ?? e.localizedDescription)
                     .font(.caption).foregroundStyle(.secondary)
-            }
-            if let error {
-                Text(error).font(.caption).foregroundStyle(.red)
-            }
-        }
-    }
-
-    private func signIn() {
-        busy = true
-        error = nil
-        Task {
-            defer { busy = false }
-            do {
-                try await model.signIn(account)
-            } catch let e as SyncError {
-                error = e.description
-            } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
-                // Canceled by the user.
-            } catch {
-                self.error = error.localizedDescription
             }
         }
     }

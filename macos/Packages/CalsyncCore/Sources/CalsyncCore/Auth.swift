@@ -89,10 +89,8 @@ public protocol TokenStore: Sendable {
 /// Keychain password prompt. Items stay on this Mac; they aren't synced
 /// through iCloud Keychain, so each computer signs in on its own.
 ///
-/// Builds without the keychain-access-groups entitlement (unsigned, or no
-/// team) can't use the data protection keychain, so they fall back to the
-/// legacy file-based keychain. Items an older build left in the legacy
-/// keychain are moved over the first time they're read.
+/// This needs the keychain-access-groups entitlement, which needs a
+/// development team (see Config/Local.xcconfig.example).
 public struct KeychainTokenStore: TokenStore {
     let service: String
 
@@ -100,83 +98,47 @@ public struct KeychainTokenStore: TokenStore {
         self.service = service
     }
 
-    private func query(_ key: String, modern: Bool) -> [String: Any] {
-        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                kSecAttrService as String: service,
-                                kSecAttrAccount as String: key]
-        if modern { q[kSecUseDataProtectionKeychain as String] = true }
-        return q
+    private func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: key,
+         kSecUseDataProtectionKeychain as String: true]
     }
 
-    /// The build lacks the entitlement the data protection keychain needs.
-    private static func missingEntitlement(_ status: OSStatus) -> Bool {
-        status == errSecMissingEntitlement
+    private static func failure(_ action: String, _ status: OSStatus) -> SyncError {
+        if status == errSecMissingEntitlement {
+            return .notConfigured("Keychain \(action) failed: this build is missing the keychain-access-groups entitlement. Set DEVELOPMENT_TEAM and CODE_SIGN_ENTITLEMENTS in Config/Local.xcconfig.")
+        }
+        return .notConfigured("Keychain \(action) failed (\(status)).")
     }
 
-    private func read(_ key: String, modern: Bool) throws -> (Data?, OSStatus) {
-        var q = query(key, modern: modern)
+    public func load(_ key: String) throws -> TokenSet? {
+        var q = query(key)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &out)
-        if status == errSecItemNotFound || (modern && Self.missingEntitlement(status)) { return (nil, status) }
-        guard status == errSecSuccess, let data = out as? Data else {
-            throw SyncError.notConfigured("Keychain read failed (\(status)).")
-        }
-        return (data, status)
-    }
-
-    public func load(_ key: String) throws -> TokenSet? {
-        let (modernData, modernStatus) = try read(key, modern: true)
-        if let modernData { return try JSONDecoder().decode(TokenSet.self, from: modernData) }
-
-        // A legacy item this build can't read (for example, made by an
-        // unsigned build and access denied) just means signing in again.
-        guard let legacyData = (try? read(key, modern: false))?.0 else { return nil }
-        let tokens = try JSONDecoder().decode(TokenSet.self, from: legacyData)
-        if !Self.missingEntitlement(modernStatus) {
-            // Move it so later reads don't touch the legacy keychain.
-            try write(legacyData, key, modern: true)
-            _ = SecItemDelete(query(key, modern: false) as CFDictionary)
-        }
-        return tokens
-    }
-
-    @discardableResult
-    private func write(_ data: Data, _ key: String, modern: Bool) throws -> OSStatus {
-        let update = [kSecValueData as String: data]
-        var status = SecItemUpdate(query(key, modern: modern) as CFDictionary, update as CFDictionary)
-        if status == errSecItemNotFound {
-            var add = query(key, modern: modern)
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            status = SecItemAdd(add as CFDictionary, nil)
-        }
-        if modern && Self.missingEntitlement(status) { return status }
-        guard status == errSecSuccess else {
-            throw SyncError.notConfigured("Keychain write failed (\(status)).")
-        }
-        return status
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = out as? Data else { throw Self.failure("read", status) }
+        return try JSONDecoder().decode(TokenSet.self, from: data)
     }
 
     public func save(_ tokens: TokenSet, for key: String) throws {
         let data = try JSONEncoder().encode(tokens)
-        if Self.missingEntitlement(try write(data, key, modern: true)) {
-            try write(data, key, modern: false)
-        } else {
-            // A stale legacy copy would shadow nothing, but don't leave tokens lying around.
-            _ = SecItemDelete(query(key, modern: false) as CFDictionary)
+        let update = [kSecValueData as String: data]
+        var status = SecItemUpdate(query(key) as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query(key)
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(add as CFDictionary, nil)
         }
+        guard status == errSecSuccess else { throw Self.failure("write", status) }
     }
 
     public func delete(_ key: String) throws {
-        for modern in [true, false] {
-            let status = SecItemDelete(query(key, modern: modern) as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound
-                || (modern && Self.missingEntitlement(status)) else {
-                throw SyncError.notConfigured("Keychain delete failed (\(status)).")
-            }
-        }
+        let status = SecItemDelete(query(key) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Self.failure("delete", status) }
     }
 }
 
