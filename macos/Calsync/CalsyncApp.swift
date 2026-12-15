@@ -73,6 +73,10 @@ struct MenuContent: View {
         }
         .disabled(!model.isSignedIn)
         Divider()
+        Toggle("Start at Login", isOn: Binding(
+            get: { model.launchesAtLogin },
+            set: { model.setLaunchAtLogin($0) }
+        ))
         Button("Open Log") { model.openLog() }
         Button("Settings…") {
             NSApp.activate()
