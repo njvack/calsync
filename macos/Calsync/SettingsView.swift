@@ -60,6 +60,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .textFieldStyle(.roundedBorder)
         .frame(width: 560)
         .frame(minHeight: 520)
         .onAppear { model.refreshLaunchAtLogin() }
