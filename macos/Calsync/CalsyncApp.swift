@@ -8,6 +8,7 @@ struct CalsyncApp: App {
     init() {
         let model = AppModel()
         model.start()
+        WindowPresence.shared.start()
         _model = State(initialValue: model)
     }
 
