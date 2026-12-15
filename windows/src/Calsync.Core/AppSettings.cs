@@ -27,6 +27,9 @@ public sealed class AppSettings
     /// <summary>Off on first launch, so the app doesn't race another computer before you're ready.</summary>
     public bool SyncAutomatically { get; set; }
 
+    /// <summary>Set once the app has asked about starting with Windows, so it asks only once.</summary>
+    public bool OfferedStartWithWindows { get; set; }
+
     /// <summary>Identifies this computer in the shared lease.</summary>
     public string MachineId { get; set; } = Guid.NewGuid().ToString().ToUpperInvariant();
 

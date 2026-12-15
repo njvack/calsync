@@ -167,7 +167,9 @@ public class SyncControllerTests
         var transport = new FakeTransport(_ => (500, ""));
         var c = Controller(dir, new InMemoryTokenStore(), transport);
         Assert.False(c.IsSignedIn);
-        Assert.Equal("Sign in to both accounts in Settings", c.StatusLine);
+        Assert.Equal("Sign in to both calendars to sync", c.StatusLine);
+        Assert.True(c.NeedsAttention);
+        Assert.False(c.HasError);
         await c.SyncNowAsync();
         Assert.Empty(transport.Requests);
     }

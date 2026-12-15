@@ -2,6 +2,12 @@ namespace Calsync.Core;
 
 public enum Account { Google, Microsoft }
 
+public static class AccountNames
+{
+    /// <summary>The name the tray menu uses.</summary>
+    public static string ServiceName(this Account a) => a == Account.Google ? "Google Calendar" : "Office 365";
+}
+
 /// <summary>
 /// App state and the sync actions behind the tray menu, with no UI. Mirrors
 /// the Mac app's AppModel; the scheduling (timer, wake and sleep) lives in
@@ -43,11 +49,24 @@ public sealed class SyncController(
 
     public bool HasError => LastError is not null;
 
+    /// <summary>Badge the tray icon: an error, or an account to sign in to.</summary>
+    public bool NeedsAttention => HasError || !IsSignedIn;
+
+    /// <summary>Whether the account's IDs are filled in, so signing in can start.</summary>
+    public bool CanSignIn(Account a)
+    {
+        try { _ = Auth(a); return true; }
+        catch (SyncException) { return false; }
+    }
+
+    /// <summary>Raised after a sign-in succeeds.</summary>
+    public event Action<Account>? SignedIn;
+
     public string StatusLine =>
         IsSyncing ? "Syncing…"
         : LastError is { } e ? e
         : OtherSyncer is { } o ? $"{o} is syncing"
-        : !IsSignedIn ? "Sign in to both accounts in Settings"
+        : !IsSignedIn ? "Sign in to both calendars to sync"
         : LastSuccess is { } t ? $"Synced at {t.ToLocalTime():t}"
         : Settings.SyncAutomatically ? "Waiting for first sync"
         : "Automatic sync is off";
@@ -154,6 +173,7 @@ public sealed class SyncController(
         Log.Write($"{name}: signed in");
         if (LastError?.StartsWith(name, StringComparison.Ordinal) == true) LastError = null;
         Changed?.Invoke();
+        SignedIn?.Invoke(account);
     }
 
     public void SignOut(Account account)

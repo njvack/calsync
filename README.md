@@ -70,11 +70,11 @@ It signs in with loopback redirects, so it reuses the clients from the Python se
 ### Using it
 
 1. Run `Calsync.exe`. It adds an icon to the notification area (you may need to drag it out of the overflow `^`) and opens Settings on first launch.
-2. Fill in the IDs and sign in to both accounts. Each sign-in opens your browser.
+2. Fill in the IDs, then sign in to both calendars from the icon's menu. Each sign-in opens your browser. After the second one, Calsync offers to start with Windows.
 3. Right-click (or left-click) the icon and choose **Preview…**. If the Mac app is running, it should say "Nothing to do".
-4. In Settings, turn on **Sync automatically** and **Launch at login**.
+4. In Settings, turn on **Sync automatically**.
 
-The menu matches the Mac app: Sync Now, Preview…, Show Copies…, Remove All Copies…, Open Log and Settings…. It syncs every 90 seconds, once after waking, and hands the lease to another computer before sleeping.
+The menu has the same items as the Mac app's, in Windows style: sign in or out of each calendar, Sync now, Preview…, Show copies…, Remove all copies…, Start with Windows, Open log, Settings… and Exit. The icon shows a warning badge when something's wrong or a calendar is signed out. It syncs every 90 seconds, once after waking, and hands the lease to another computer before sleeping.
 
 Settings, tokens and the log live in `%LOCALAPPDATA%\Calsync`. Tokens are encrypted with DPAPI for your Windows account.
 
