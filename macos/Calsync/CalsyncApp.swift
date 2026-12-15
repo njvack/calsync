@@ -17,7 +17,7 @@ struct CalsyncApp: App {
             MenuContent()
                 .environment(model)
         } label: {
-            Image(systemName: model.hasError
+            Image(systemName: model.needsAttention
                   ? "exclamationmark.arrow.triangle.2.circlepath"
                   : "arrow.triangle.2.circlepath")
         }

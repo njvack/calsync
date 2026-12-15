@@ -62,6 +62,9 @@ final class AppModel {
 
     var hasError: Bool { lastError != nil }
 
+    /// Badge the menu bar icon: an error, or an account to sign in to.
+    var needsAttention: Bool { hasError || !isSignedIn }
+
     var isSignedIn: Bool { Account.allCases.allSatisfy { accounts[$0] != nil } }
 
     var statusLine: String {
