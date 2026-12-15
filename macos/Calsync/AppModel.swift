@@ -200,8 +200,12 @@ final class AppModel {
     func refreshAccounts() {
         var out: [Account: String] = [:]
         for a in Account.allCases {
-            if let tokens = try? tokenStore.load(a.rawValue.lowercased()) {
-                out[a] = tokens.account ?? "signed in"
+            do {
+                if let tokens = try tokenStore.load(a.rawValue.lowercased()) {
+                    out[a] = tokens.account ?? "signed in"
+                }
+            } catch {
+                record(error)
             }
         }
         accounts = out
