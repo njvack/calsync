@@ -51,6 +51,14 @@ struct MenuContent: View {
     var body: some View {
         Text(model.statusLine)
         Divider()
+        ForEach(Account.allCases) { account in
+            if model.accounts[account] != nil {
+                Button("Sign Out from \(account.serviceName)") { model.signOut(account) }
+            } else {
+                Button("Sign In to \(account.serviceName)…") { signIn(account) }
+            }
+        }
+        Divider()
         Button("Sync Now") {
             Task { await model.syncNow() }
         }
@@ -74,6 +82,16 @@ struct MenuContent: View {
         Divider()
         Button("Quit Calsync") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// Opens Settings instead when the account isn't set up yet.
+    private func signIn(_ account: Account) {
+        NSApp.activate()
+        if model.canSignIn(account) {
+            Task { await model.signInFromMenu(account) }
+        } else {
+            openSettings()
+        }
     }
 
     private func show(_ id: String) {

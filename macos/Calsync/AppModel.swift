@@ -1,4 +1,5 @@
 import AppKit
+import AuthenticationServices
 import CalsyncCore
 import Foundation
 import Observation
@@ -8,6 +9,8 @@ enum Account: String, CaseIterable, Identifiable {
     case google = "Google"
     case microsoft = "Microsoft"
     var id: String { rawValue }
+    /// The name the menu uses.
+    var serviceName: String { self == .google ? "Google Calendar" : "Office 365" }
 }
 
 /// App state and the sync schedule. Replaces calsync.py's commands and the
@@ -65,7 +68,7 @@ final class AppModel {
         if isSyncing { return "Syncing…" }
         if let lastError { return lastError }
         if let otherSyncer { return "\(otherSyncer) is syncing" }
-        if !isSignedIn { return "Sign in to both accounts in Settings" }
+        if !isSignedIn { return "Sign in to both calendars to sync" }
         if let lastSuccess {
             return "Synced at \(lastSuccess.formatted(date: .omitted, time: .shortened))"
         }
@@ -210,6 +213,22 @@ final class AppModel {
         log.write("\(account.rawValue): signed in")
         refreshAccounts()
         if lastError?.hasPrefix(account.rawValue) == true { lastError = nil }
+    }
+
+    /// Whether the client ID and such are filled in, so signing in can start.
+    func canSignIn(_ account: Account) -> Bool {
+        (try? auth(account)) != nil
+    }
+
+    /// Sign-in started from the menu, where there's no view to show an error.
+    func signInFromMenu(_ account: Account) async {
+        do {
+            try await signIn(account)
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            // Canceled by the user.
+        } catch {
+            record(error)
+        }
     }
 
     func signOut(_ account: Account) {
