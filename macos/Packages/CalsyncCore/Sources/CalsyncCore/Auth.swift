@@ -126,18 +126,35 @@ public struct KeychainTokenStore: TokenStore {
         return (data, status)
     }
 
+    /// Reads a legacy item along with a persistent reference to exactly that
+    /// item. A query without kSecUseDataProtectionKeychain can also match
+    /// items in the data protection keychain, so deleting by query would
+    /// take the migrated copy with it.
+    private func readLegacy(_ key: String) -> (data: Data, ref: Data)? {
+        var q = query(key, modern: false)
+        q[kSecReturnData as String] = true
+        q[kSecReturnPersistentRef as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let dict = out as? [String: Any],
+              let data = dict[kSecValueData as String] as? Data,
+              let ref = dict[kSecValuePersistentRef as String] as? Data else { return nil }
+        return (data, ref)
+    }
+
     public func load(_ key: String) throws -> TokenSet? {
         let (modernData, modernStatus) = try read(key, modern: true)
         if let modernData { return try JSONDecoder().decode(TokenSet.self, from: modernData) }
 
         // A legacy item this build can't read (for example, made by an
         // unsigned build and access denied) just means signing in again.
-        guard let legacyData = (try? read(key, modern: false))?.0 else { return nil }
-        let tokens = try JSONDecoder().decode(TokenSet.self, from: legacyData)
+        guard let legacy = readLegacy(key) else { return nil }
+        let tokens = try JSONDecoder().decode(TokenSet.self, from: legacy.data)
         if !Self.missingEntitlement(modernStatus) {
             // Move it so later reads don't touch the legacy keychain.
-            try write(legacyData, key, modern: true)
-            _ = SecItemDelete(query(key, modern: false) as CFDictionary)
+            try write(legacy.data, key, modern: true)
+            _ = SecItemDelete([kSecValuePersistentRef as String: legacy.ref] as CFDictionary)
         }
         return tokens
     }
@@ -163,9 +180,6 @@ public struct KeychainTokenStore: TokenStore {
         let data = try JSONEncoder().encode(tokens)
         if Self.missingEntitlement(try write(data, key, modern: true)) {
             try write(data, key, modern: false)
-        } else {
-            // A stale legacy copy would shadow nothing, but don't leave tokens lying around.
-            _ = SecItemDelete(query(key, modern: false) as CFDictionary)
         }
     }
 
