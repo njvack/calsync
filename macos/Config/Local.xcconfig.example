@@ -1,6 +1,13 @@
 // Copy to Config/Local.xcconfig (gitignored) and fill in your team ID.
-// Find it in Xcode › Settings › Accounts, or at developer.apple.com › Membership.
+// Find it at developer.apple.com › Account › Membership details, or run
+//   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+// and use the OU= value.
 DEVELOPMENT_TEAM = ABCDE12345
+
+// Keeps sign-in tokens in the data protection keychain, so rebuilding never
+// brings up a Keychain password prompt. Needs a team, so it lives here and
+// not in Signing.xcconfig: an unsigned build with this entitlement won't launch.
+CODE_SIGN_ENTITLEMENTS = Config/Calsync.entitlements
 
 // Optional: a different bundle ID. If you change it, register the matching
 // Google iOS client and Microsoft redirect URI (Settings shows them).
