@@ -15,11 +15,13 @@ public static class AccountNames
 /// </summary>
 /// <remarks>
 /// Methods don't use ConfigureAwait(false), so <see cref="Changed"/> is raised
-/// on the caller's context (the UI thread in the app).
+/// on the caller's context (the UI thread in the app). With a
+/// <c>lockPath</c>, passes also skip while another process holds that lock
+/// file (see <see cref="ProcessLock"/>).
 /// </remarks>
 public sealed class SyncController(
     AppSettings settings, string settingsPath, ITokenStore tokens, IHttpTransport transport, FileLog log,
-    string machineName)
+    string machineName, string? lockPath = null)
 {
     /// <summary>Shared by every engine, so only one pass runs at a time.</summary>
     private readonly PassGate _gate = new();
@@ -98,18 +100,7 @@ public sealed class SyncController(
         Changed?.Invoke();
         try
         {
-            SyncEngine engine;
-            try
-            {
-                engine = MakeEngine();
-            }
-            catch (SyncException e)
-            {
-                Record(e.Message);
-                return;
-            }
-            var result = await engine.RunPassAsync();
-            switch (result.Outcome)
+            switch ((await RunPassAsync()).Outcome)
             {
                 case PassOutcome.Success:
                     LastSuccess = DateTimeOffset.Now;
@@ -123,6 +114,9 @@ public sealed class SyncController(
                 case PassOutcome.SignInRequired s:
                     LastError = $"{s.Account} sign-in expired";
                     break;
+                case PassOutcome.NotConfigured n:
+                    Record(n.Message);
+                    break;
                 case PassOutcome.Failure f:
                     LastError = f.Message;
                     break;
@@ -134,6 +128,42 @@ public sealed class SyncController(
             IsSyncing = false;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// One pass that leaves the status properties alone, for the command line.
+    /// A dry run changes nothing and ignores the lock. With
+    /// <paramref name="releaseLease"/>, a pass gives up the lease when done,
+    /// so a computer that syncs all the time can take over right away.
+    /// </summary>
+    public async Task<PassResult> RunPassAsync(bool dryRun = false, bool releaseLease = false)
+    {
+        foreach (var a in Enum.GetValues<Account>())
+            if (AccountLabel(a) is null) return Ended(new PassOutcome.SignInRequired(a.ToString()));
+        SyncEngine engine;
+        try
+        {
+            engine = MakeEngine();
+        }
+        catch (SyncException e)
+        {
+            return Ended(new PassOutcome.NotConfigured(e.Message));
+        }
+        if (dryRun) return await engine.RunPassAsync(dryRun: true);
+
+        using var held = lockPath is null ? NoLock.Instance : ProcessLock.TryAcquire(lockPath);
+        if (held is null) return Ended(new PassOutcome.AlreadyRunning());
+        var result = await engine.RunPassAsync();
+        if (releaseLease) await engine.ReleaseLeaseAsync();
+        return result;
+    }
+
+    private static PassResult Ended(PassOutcome outcome) => new() { Outcome = outcome };
+
+    private sealed class NoLock : IDisposable
+    {
+        public static readonly NoLock Instance = new();
+        public void Dispose() { }
     }
 
     private void Record(string message)

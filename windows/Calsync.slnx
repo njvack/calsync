@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Calsync.Cli/Calsync.Cli.csproj" />
     <Project Path="src/Calsync.Core/Calsync.Core.csproj" />
     <Project Path="src/Calsync.Tray/Calsync.Tray.csproj" />
   </Folder>

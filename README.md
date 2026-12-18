@@ -58,7 +58,7 @@ The app can run on more than one computer at once. Only one syncs at a time, usi
 
 ### Getting it
 
-Every pull request that touches `windows/` builds `Calsync.exe` on GitHub Actions. Open the run's **Summary** page and download **Calsync-win-x64** (or **Calsync-win-arm64** for an ARM PC or a Windows-on-ARM VM). It's a single self-contained exe; no .NET install is needed. It isn't signed yet, so Windows SmartScreen will warn on first run: choose **More info › Run anyway**.
+Every pull request that touches `windows/` builds the app on GitHub Actions. Open the run's **Summary** page and download **Calsync-win-x64** (or **Calsync-win-arm64** for an ARM PC or a Windows-on-ARM VM). It holds `Calsync.exe` (the tray app), `calsync-cli.exe` (the command line) and `Register-CalsyncTask.ps1`. Keep them in one folder. Each exe is self-contained; no .NET install is needed. It isn't signed yet, so Windows SmartScreen will warn on first run: choose **More info › Run anyway**.
 
 ### One-time setup
 
@@ -78,6 +78,40 @@ The menu has the same items as the Mac app's, in Windows style: sign in or out o
 
 Settings, tokens and the log live in `%LOCALAPPDATA%\Calsync`. Tokens are encrypted with DPAPI for your Windows account.
 
+### Scheduled sync from the command line
+
+Instead of (or as well as) keeping the tray app running, Task Scheduler can run one sync every few minutes, including on a terminal server while you're logged off.
+
+1. Sign in to both calendars in the tray app, as above. The command line uses the same settings and sign-ins and never opens a browser.
+2. In PowerShell, in the folder with the exes, run `.\Register-CalsyncTask.ps1` (add `-Minutes 10` to change the default of 15). It asks for your Windows password and registers a task named Calsync that runs `Calsync.exe -Once` as you, whether or not you're logged on. If PowerShell refuses to run the script, run `Unblock-File .\Register-CalsyncTask.ps1` first.
+3. `Start-ScheduledTask Calsync` runs it now; `(Get-ScheduledTaskInfo Calsync).LastTaskResult` shows the exit code of the last run. `.\Register-CalsyncTask.ps1 -Unregister` removes it.
+
+Your sign-ins keep working with no one at the keyboard because the task runs as your Windows account: DPAPI can decrypt the tokens, and the app renews access tokens on its own. It stops working if the task runs as another account (such as SYSTEM), if your Windows password changes (run the script again to store the new one), or if Google or Microsoft revoke the sign-in (sign in again from the tray app). If you sign in to Windows with only a PIN, or policy blocks stored passwords ("the user has not been granted the requested logon type"), use `-OnlyWhenLoggedOn`, which runs only while you're logged on and stores no password.
+
+The tray app and the task can run at the same time: a lock file makes them take turns. A one-shot run hands the lease back when it's done, so a Mac or PC that syncs all the time takes over right away.
+
+For your own scripts, use `calsync-cli.exe`. `Calsync.exe` is a GUI app, so shells don't wait for it or see its output; it writes only to the log and its exit code, which is what you want in Task Scheduler.
+
+```powershell
+.\calsync-cli.exe -Once            # sync once and print what changed
+.\calsync-cli.exe -DryRun          # print what a sync would change
+$r = .\calsync-cli.exe -Once -Json | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { Write-Warning $r.message }
+```
+
+Flags work in any style and case: `-Once`, `/once` and `--once` are the same, as are `-DryRun`, `/dryrun` and `--dry-run`. `-Help` lists them.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Synced, or another computer (or the tray app) is syncing |
+| 1 | The sync failed; the message and the log say why |
+| 2 | Bad command line |
+| 3 | A calendar isn't signed in, or its sign-in expired: sign in from the tray app |
+| 4 | Not set up: fill in Settings in the tray app |
+| 5 | Network trouble; the next run catches up |
+
+`-Json` prints one object with `outcome` (`success`, `skipped`, `alreadyRunning`, `signInRequired`, `notConfigured`, `transientFailure` or `failure`), `exitCode`, `dryRun` and `message`; `holder` when skipped; `account` when a sign-in is needed; and on success, `googleEvents`, `outlookEvents` and `actions`, each with a `destination` and `description`.
+
 ### Building and testing
 
 Install the .NET 10 SDK (`brew install --cask dotnet-sdk` on a Mac, `winget install Microsoft.DotNet.SDK.10` on Windows), then:
@@ -86,9 +120,10 @@ Install the .NET 10 SDK (`brew install --cask dotnet-sdk` on a Mac, `winget inst
 cd windows
 dotnet test                                          # core tests; works on macOS and Linux
 dotnet publish src/Calsync.Tray -c Release -r win-x64 -o publish   # Calsync.exe
+dotnet publish src/Calsync.Cli -c Release -r win-x64 -o publish    # calsync-cli.exe
 ```
 
-`Calsync.Core` targets plain `net10.0`. `Calsync.Tray` is WinForms: it builds anywhere but only runs on Windows.
+`Calsync.Core` targets plain `net10.0`. `Calsync.Tray` (WinForms) and `Calsync.Cli` build anywhere but only run on Windows.
 
 ## Python script
 

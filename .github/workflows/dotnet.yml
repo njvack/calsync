@@ -37,17 +37,27 @@ jobs:
           global-json-file: windows/global.json
       - name: Test Calsync.Core on Windows
         run: dotnet test
-      - name: Publish Calsync.exe
+      - name: Publish Calsync.exe and calsync-cli.exe
         run: |
-          dotnet publish src/Calsync.Tray -c Release -r win-x64 -o ../publish/x64
-          dotnet publish src/Calsync.Tray -c Release -r win-arm64 -o ../publish/arm64
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($arch in 'x64', 'arm64') {
+            dotnet publish src/Calsync.Tray -c Release -r win-$arch -o ../publish/$arch
+            dotnet publish src/Calsync.Cli -c Release -r win-$arch -o ../publish/$arch
+            Copy-Item scripts/Register-CalsyncTask.ps1 ../publish/$arch
+          }
       - name: Upload x64 build
         uses: actions/upload-artifact@v4
         with:
           name: Calsync-win-x64
-          path: publish/x64/Calsync.exe
+          path: |
+            publish/x64/Calsync.exe
+            publish/x64/calsync-cli.exe
+            publish/x64/Register-CalsyncTask.ps1
       - name: Upload ARM64 build
         uses: actions/upload-artifact@v4
         with:
           name: Calsync-win-arm64
-          path: publish/arm64/Calsync.exe
+          path: |
+            publish/arm64/Calsync.exe
+            publish/arm64/calsync-cli.exe
+            publish/arm64/Register-CalsyncTask.ps1
