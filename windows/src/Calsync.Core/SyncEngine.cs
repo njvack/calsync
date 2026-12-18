@@ -19,7 +19,10 @@ public abstract record PassOutcome
     /// <summary>A pass was already running here, so this one didn't run.</summary>
     public sealed record AlreadyRunning : PassOutcome;
 
-    public bool IsError => this is SignInRequired or Failure;
+    /// <summary>Settings are missing or invalid, so no pass ran.</summary>
+    public sealed record NotConfigured(string Message) : PassOutcome;
+
+    public bool IsError => this is SignInRequired or Failure or NotConfigured;
 }
 
 public sealed record PlannedAction(Side Destination, SyncAction Action)
