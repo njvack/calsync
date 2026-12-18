@@ -179,7 +179,9 @@ public class CommandLineTests
             Assert.StartsWith("Would make 0 changes", output);
         }
         Assert.Equal(ExitCodes.Ok, (await Run(c, "-Once")).Code);
-        Assert.NotNull(ProcessLock.TryAcquire(Path.Combine(dir.Path, "sync.lock")));
+        // The run let go of the lock.
+        using var after = ProcessLock.TryAcquire(Path.Combine(dir.Path, "sync.lock"));
+        Assert.NotNull(after);
     }
 
     [Fact]
